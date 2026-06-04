@@ -141,7 +141,7 @@ const selectProjectImage = (index: number) => {
 }
 
 onMounted(() => {
-  // Initialize Vercel Analytics
+  // Initialize Vercel Web Analytics
   inject()
 
   const targets = appRef.value?.querySelectorAll<HTMLElement>('.reveal') ?? []
