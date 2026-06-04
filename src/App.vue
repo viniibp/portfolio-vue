@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -19,6 +19,7 @@ import { portfolioData, type ProjectItem, type TimelineItem } from './content/po
 import profileFallbackJpg from './assets/profile.jpg'
 
 const appRef = ref<HTMLElement | null>(null)
+const projectDetailRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 
 const navItems = [
@@ -98,23 +99,13 @@ watch(selectedProjectImages, (images) => {
 
 const selectProject = (index: number) => {
   selectedProjectIndex.value = index
-}
 
-const previousProject = () => {
-  if (!projectList.length) {
-    return
+  if (window.matchMedia('(max-width: 940px)').matches) {
+    void nextTick(() => {
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      projectDetailRef.value?.scrollIntoView({ behavior, block: 'start' })
+    })
   }
-
-  selectedProjectIndex.value =
-    (selectedProjectIndex.value - 1 + projectList.length) % projectList.length
-}
-
-const nextProject = () => {
-  if (!projectList.length) {
-    return
-  }
-
-  selectedProjectIndex.value = (selectedProjectIndex.value + 1) % projectList.length
 }
 
 const previousProjectImage = () => {
@@ -246,7 +237,6 @@ onUnmounted(() => {
             />
             <span v-else>VB</span>
           </div>
-          <p>Foto de perfil</p>
         </aside>
       </section>
 
@@ -309,58 +299,77 @@ onUnmounted(() => {
         </div>
 
         <div class="project-showcase reveal">
-          <div class="showcase-header">
+          <div class="showcase-intro">
             <p class="showcase-caption">
               <FolderKanban :size="14" aria-hidden="true" />
-              <span>Catálogo de projetos</span>
+              <span>Apps e sistemas entregues</span>
             </p>
-            <div class="showcase-controls">
-              <button class="carousel-btn" type="button" aria-label="Projeto anterior" @click="previousProject">
-                <ChevronLeft :size="17" />
-              </button>
-              <button class="carousel-btn" type="button" aria-label="Próximo projeto" @click="nextProject">
-                <ChevronRight :size="17" />
+            <p>
+              Uma visão direta dos produtos, com contexto suficiente para comparar stack, escopo e tipo de entrega.
+            </p>
+          </div>
+
+          <div class="project-list-area">
+            <div class="project-area-heading">
+              <div>
+                <span>Lista de projetos</span>
+                <small>Escolha um item para ver o detalhe</small>
+              </div>
+              <strong>{{ projectList.length }}</strong>
+            </div>
+
+            <div class="project-catalog" aria-label="Lista de projetos">
+              <button
+                v-for="card in projectCards"
+                :key="card.project.name"
+                type="button"
+                class="project-card"
+                :class="{
+                  'is-active': card.index === selectedProjectIndex,
+                  'is-mobile': card.project.presentation === 'mobile',
+                  'is-web': card.project.presentation === 'web',
+                  'is-backend': card.project.presentation === 'backend',
+                }"
+                @click="selectProject(card.index)"
+              >
+                <div v-if="card.previewImage" class="project-card-media">
+                  <img
+                    :src="card.previewImage"
+                    :alt="`Capa do projeto ${card.project.name}`"
+                    loading="lazy"
+                    @error="onProjectImageError(card.previewImage)"
+                  />
+                </div>
+
+                <div v-else class="project-card-fallback" aria-hidden="true">
+                  <FolderKanban :size="28" />
+                </div>
+
+                <div class="project-card-body">
+                  <div class="project-card-meta">
+                    <p class="project-type">{{ getPresentationLabel(card.project) }}</p>
+                    <span>{{ String(card.index + 1).padStart(2, '0') }}</span>
+                  </div>
+                  <h3>{{ card.project.name }}</h3>
+                  <p>{{ card.project.summary }}</p>
+                  <ul v-if="card.project.tags?.length" class="project-tags compact">
+                    <li v-for="tag in card.project.tags" :key="card.project.name + '-' + tag">{{ tag }}</li>
+                  </ul>
+                </div>
               </button>
             </div>
           </div>
 
-          <div class="project-strip">
-            <button
-              v-for="card in projectCards"
-              :key="card.project.name"
-              type="button"
-              class="strip-item"
-              :class="{
-                'is-active': card.index === selectedProjectIndex,
-                'is-mobile': card.project.presentation === 'mobile',
-                'is-web': card.project.presentation === 'web',
-                'is-backend': card.project.presentation === 'backend',
-              }"
-              @click="selectProject(card.index)"
-            >
-              <div v-if="card.previewImage" class="strip-media">
-                <img
-                  :src="card.previewImage"
-                  :alt="`Capa do projeto ${card.project.name}`"
-                  loading="lazy"
-                  @error="onProjectImageError(card.previewImage)"
-                />
+          <article v-if="selectedProject" ref="projectDetailRef" class="project-detail">
+            <div class="project-area-heading detail-area-heading">
+              <div>
+                <span>Projeto em destaque</span>
+                <small>Detalhes do item selecionado</small>
               </div>
+            </div>
 
-              <div class="strip-body" :class="{ 'is-text-only': !card.previewImage }">
-                <p class="project-type">{{ getPresentationLabel(card.project) }}</p>
-                <h3>{{ card.project.name }}</h3>
-                <ul v-if="card.project.tags?.length" class="project-tags compact">
-                  <li v-for="tag in card.project.tags" :key="card.project.name + '-' + tag">{{ tag }}</li>
-                </ul>
-                <p>{{ card.project.summary }}</p>
-              </div>
-            </button>
-          </div>
-
-          <article v-if="selectedProject" class="project-detail">
             <header class="detail-header">
-              <p class="eyebrow">Projeto em destaque</p>
+              <p class="eyebrow">Selecionado agora</p>
               <h3>{{ selectedProject.name }}</h3>
               <p class="project-type detail-type">{{ getPresentationLabel(selectedProject) }}</p>
               <p>{{ selectedProject.summary }}</p>
@@ -948,19 +957,19 @@ h3 {
 
 .project-showcase {
   margin-top: 1.2rem;
-  padding: 1rem;
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(150deg, rgba(15, 26, 39, 0.82), rgba(12, 21, 33, 0.75));
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1.04fr) minmax(330px, 0.86fr);
+  column-gap: 1.9rem;
+  row-gap: 1.1rem;
+  align-items: start;
+  position: relative;
 }
 
-.showcase-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+.showcase-intro {
+  grid-column: 1 / -1;
+  max-width: 680px;
+  display: grid;
+  gap: 0.45rem;
 }
 
 .showcase-caption {
@@ -975,140 +984,197 @@ h3 {
   font-size: 0.8rem;
 }
 
-.showcase-controls {
-  display: flex;
-  gap: 0.4rem;
+.showcase-intro > p:last-child {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.65;
 }
 
-.carousel-btn {
-  border: 1px solid var(--stroke-soft);
-  background: rgba(26, 38, 55, 0.78);
-  color: #deecff;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+.project-list-area {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid rgba(174, 197, 224, 0.16);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, rgba(174, 197, 224, 0.06), transparent 130px),
+    rgba(9, 16, 27, 0.34);
+}
+
+.project-area-heading {
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(174, 197, 224, 0.14);
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.project-area-heading div {
+  display: grid;
+  gap: 0.16rem;
+}
+
+.project-area-heading span,
+.project-area-heading strong {
+  color: #eef6ff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.project-area-heading small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.project-area-heading strong {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 1px solid rgba(157, 228, 212, 0.28);
+  border-radius: 999px;
   display: grid;
   place-items: center;
-  cursor: pointer;
-  transition: border-color 180ms ease, background-color 180ms ease;
+  color: #9de4d4;
+  background: rgba(122, 223, 202, 0.08);
 }
 
-.carousel-btn:hover,
-.carousel-btn:focus-visible {
-  border-color: rgba(122, 223, 202, 0.85);
-  background: rgba(39, 53, 72, 0.85);
+.detail-area-heading {
+  margin-bottom: 0;
+  border-bottom-color: rgba(239, 183, 108, 0.22);
 }
 
-.project-strip {
-  display: flex;
-  gap: 0.7rem;
-  overflow-x: auto;
-  padding-bottom: 0.25rem;
-  scroll-snap-type: x proximity;
+.detail-area-heading span {
+  color: #ffd7a3;
 }
 
-.strip-item {
-  flex: 0 0 260px;
+.project-catalog {
+  columns: 2 220px;
+  column-gap: 0.85rem;
+  position: relative;
+  z-index: 1;
+}
+
+.project-card {
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 0.85rem;
   border: 1px solid var(--stroke-soft);
-  border-radius: 12px;
-  background: rgba(20, 33, 49, 0.84);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(18, 31, 46, 0.86), rgba(13, 22, 35, 0.72));
   display: grid;
-  grid-template-columns: 102px 1fr;
-  gap: 0.65rem;
-  padding: 0.55rem;
+  grid-template-rows: auto 1fr;
+  gap: 0.72rem;
+  padding: 0.72rem;
   color: inherit;
   text-align: left;
   cursor: pointer;
-  min-height: 98px;
-  scroll-snap-align: start;
+  min-height: 100%;
+  overflow: hidden;
+  break-inside: avoid;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
-.strip-item.is-active {
+.project-card:hover,
+.project-card:focus-visible {
+  border-color: rgba(157, 228, 212, 0.58);
+  background: linear-gradient(145deg, rgba(24, 40, 58, 0.92), rgba(15, 26, 40, 0.82));
+  transform: translateY(-2px);
+}
+
+.project-card.is-active {
   border-color: rgba(122, 223, 202, 0.84);
-  box-shadow: inset 0 0 0 1px rgba(122, 223, 202, 0.26);
+  box-shadow: inset 0 0 0 1px rgba(122, 223, 202, 0.22), 0 18px 34px rgba(3, 8, 15, 0.24);
 }
 
-.strip-item:not(.is-active) .strip-media img {
-  filter: brightness(0.34) saturate(0.72);
+.project-card:not(.is-active) .project-card-media img {
+  filter: brightness(0.7) saturate(0.85);
 }
 
-.strip-item.is-active .strip-media img {
+.project-card.is-active .project-card-media img {
   filter: brightness(1);
 }
 
-.strip-media {
-  border-radius: 9px;
+.project-card-media,
+.project-card-fallback {
+  border-radius: 11px;
   overflow: hidden;
   border: 1px solid var(--stroke-soft);
-  min-height: 92px;
+  background: #070c16;
 }
 
-.strip-media img {
+.project-card-media img {
   width: 100%;
-  height: 100%;
+  aspect-ratio: 16 / 10;
   object-fit: cover;
   display: block;
 }
 
-.strip-item.is-mobile {
-  flex-basis: 248px;
-  grid-template-columns: 82px 1fr;
-}
-
-.strip-item.is-mobile .strip-media {
-  background: #070c16;
-  min-height: 122px;
-}
-
-.strip-item.is-mobile .strip-media img {
+.project-card.is-mobile .project-card-media img {
+  aspect-ratio: 4 / 3;
   object-fit: contain;
 }
 
-.strip-item.is-web {
-  flex-basis: 336px;
-  grid-template-columns: 1fr;
+.project-card.is-backend {
+  min-height: 236px;
 }
 
-.strip-item.is-web .strip-media {
-  height: 152px;
-  min-height: 152px;
+.project-card:nth-child(2) {
+  margin-top: 1.25rem;
 }
 
-.strip-item.is-web .strip-body {
-  gap: 0.45rem;
+.project-card:nth-child(3) .project-card-media img {
+  aspect-ratio: 4 / 4.5;
 }
 
-.strip-item.is-backend {
-  flex-basis: 286px;
-  grid-template-columns: 1fr;
+.project-card:nth-child(5) {
+  margin-top: 0.45rem;
 }
 
-.strip-body {
+.project-card-fallback {
+  min-height: 116px;
   display: grid;
-  gap: 0.35rem;
+  place-items: center;
+  color: rgba(157, 228, 212, 0.82);
+  background:
+    linear-gradient(135deg, rgba(122, 223, 202, 0.14), transparent 56%),
+    rgba(13, 22, 35, 0.88);
+}
+
+.project-card-body {
+  display: grid;
+  gap: 0.46rem;
   align-content: start;
 }
 
-.strip-body.is-text-only {
-  grid-column: 1 / -1;
+.project-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.7rem;
+  align-items: center;
 }
 
-.strip-body h3 {
+.project-card-meta span {
+  color: rgba(215, 236, 255, 0.48);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.project-card-body h3 {
   font-family: 'Sora', sans-serif;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
   font-weight: 800;
   margin: 0;
+  line-height: 1.25;
 }
 
-.strip-body p {
+.project-card-body > p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.55;
 }
 
 .project-type {
@@ -1155,12 +1221,31 @@ h3 {
 }
 
 .project-detail {
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius-md);
-  background: var(--bg-soft);
-  padding: 1rem;
+  border: 1px solid rgba(239, 183, 108, 0.34);
+  border-left: 3px solid rgba(239, 183, 108, 0.78);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, rgba(239, 183, 108, 0.1), transparent 150px),
+    linear-gradient(150deg, rgba(17, 29, 43, 0.94), rgba(12, 21, 33, 0.86));
+  padding: 1.1rem;
   display: grid;
-  gap: 0.9rem;
+  gap: 1rem;
+  position: sticky;
+  top: 6.5rem;
+  box-shadow: var(--shadow-lg);
+  scroll-margin-top: 5.6rem;
+  z-index: 1;
+}
+
+.project-detail::before {
+  content: '';
+  position: absolute;
+  left: -1.05rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, rgba(122, 223, 202, 0.15), rgba(239, 183, 108, 0.78), rgba(122, 223, 202, 0.15));
 }
 
 .detail-header p:last-child {
@@ -1394,6 +1479,34 @@ h3 {
   .hero {
     grid-template-columns: 1fr;
   }
+
+  .project-showcase {
+    grid-template-columns: 1fr;
+  }
+
+  .showcase-intro {
+    order: 1;
+  }
+
+  .project-detail {
+    order: 2;
+  }
+
+  .project-list-area {
+    order: 3;
+  }
+
+  .project-catalog {
+    columns: 2 220px;
+  }
+
+  .project-detail {
+    position: static;
+  }
+
+  .project-detail::before {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
@@ -1418,39 +1531,39 @@ h3 {
   .photo-card,
   .about-grid,
   .timeline-card,
-  .project-showcase,
+  .project-list-area,
   .project-detail,
   .contact {
     padding: 1.1rem;
+  }
+
+  .project-area-heading {
+    align-items: start;
   }
 
   .timeline-item {
     padding-left: 2.15rem;
   }
 
-  .strip-item {
-    flex-basis: min(84vw, 300px);
+  .project-catalog {
+    columns: 1;
   }
 
-  .strip-item.is-web {
-    flex-basis: min(88vw, 360px);
+  .project-card {
+    min-height: auto;
   }
 
-  .strip-item.is-backend {
-    flex-basis: min(84vw, 300px);
+  .project-card:nth-child(2),
+  .project-card:nth-child(5) {
+    margin-top: 0;
   }
 
-  .strip-media {
-    height: 110px;
-    min-height: 110px;
+  .project-card:nth-child(3) .project-card-media img {
+    aspect-ratio: 4 / 3;
   }
 
-  .strip-item.is-mobile {
-    grid-template-columns: 82px 1fr;
-  }
-
-  .strip-item.is-mobile .strip-media {
-    min-height: 118px;
+  .project-card.is-backend {
+    min-height: auto;
   }
 }
 
@@ -1461,6 +1574,7 @@ h3 {
 
   .reveal,
   .btn,
+  .project-card,
   .nav-links a {
     transition: none;
   }
