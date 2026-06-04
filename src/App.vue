@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ArrowUpRight,
@@ -14,6 +14,7 @@ import {
   Sparkles,
   UserRound,
 } from 'lucide-vue-next'
+import { inject } from '@vercel/analytics'
 import { portfolioData, type ProjectItem, type TimelineItem } from './content/portfolio'
 import profileFallbackJpg from './assets/profile.jpg'
 
@@ -140,6 +141,9 @@ const selectProjectImage = (index: number) => {
 }
 
 onMounted(() => {
+  // Initialize Vercel Analytics
+  inject()
+
   const targets = appRef.value?.querySelectorAll<HTMLElement>('.reveal') ?? []
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -1467,6 +1471,3 @@ h3 {
   }
 }
 </style>
-
-
-
